@@ -1,0 +1,25 @@
+{
+  "name": "Photo-Layer-2",
+  "device": "cuda",
+  "config": {
+    "steps": 800,
+    "size": 168,
+    "base_sha256": "d104b122a8dc3ec59804f6b24dd414e8f0eb2351b9b50b8ab7a93792db2731e3",
+    "batch_size": 6
+  },
+  "selected_step": 760,
+  "test_graphics": 64,
+  "test_size": 224,
+  "baseline": {
+    "alpha_mae": 0.03377745533362031,
+    "edge_mae": 0.27684994880110025,
+    "composite_mae": 0.01709422585554421
+  },
+  "candidate": {
+    "alpha_mae": 0.008537436631741002,
+    "edge_mae": 0.05517021473497152,
+    "composite_mae": 0.004272768866940169
+  },
+  "improved": true,
+  "sha256": "18c2586c1eb3e0b9d840ede3889998634efcfad6b74067d9f2ee0736caaa7c6c"
+}

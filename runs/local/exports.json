@@ -1,0 +1,26 @@
+{
+  "original": {
+    "photo_iou": {
+      "pixmaps/splashscreen-01.jpg": 0.9089859375644357,
+      "pixmaps/splashscreen-02.jpg": 0.05168185748508087,
+      "pixmaps/splashscreen-03.jpg": 0.2912800673201972,
+      "style/image-1.jpg": 0.8832703789448032
+    },
+    "mean_photo_iou": 0.5338045603286292,
+    "graphics": 32,
+    "graphics_with_foreground": 29,
+    "exported_alpha_mae": 0.032108400417200755
+  },
+  "candidate": {
+    "photo_iou": {
+      "pixmaps/splashscreen-01.jpg": 0.9089859375644357,
+      "pixmaps/splashscreen-02.jpg": 0.05168185748508087,
+      "pixmaps/splashscreen-03.jpg": 0.2912800673201972,
+      "style/image-1.jpg": 0.8832703789448032
+    },
+    "mean_photo_iou": 0.5338045603286292,
+    "graphics": 32,
+    "graphics_with_foreground": 32,
+    "exported_alpha_mae": 0.0067161554616177455
+  }
+}

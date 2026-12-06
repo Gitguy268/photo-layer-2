@@ -1,0 +1,25 @@
+{
+  "name": "Photo-Layer-2",
+  "device": "cpu",
+  "config": {
+    "steps": 400,
+    "size": 112,
+    "base_sha256": "d104b122a8dc3ec59804f6b24dd414e8f0eb2351b9b50b8ab7a93792db2731e3",
+    "batch_size": 6
+  },
+  "selected_step": 360,
+  "test_graphics": 64,
+  "test_size": 224,
+  "baseline": {
+    "alpha_mae": 0.033774176612496376,
+    "edge_mae": 0.27683881763368845,
+    "composite_mae": 0.01709259592462331
+  },
+  "candidate": {
+    "alpha_mae": 0.009284040657803416,
+    "edge_mae": 0.06283799861557782,
+    "composite_mae": 0.004644705339160282
+  },
+  "improved": true,
+  "sha256": "11aafe2bc452a6200c2086984ba31a4e6fbbdd731ef135e9962f0dd9b9e2c4ab"
+}
