@@ -32,6 +32,27 @@ Choose a new output directory. Open `output-layers/layers.ora` in Krita or GIMP.
 
 The photo path uses the original 224-pixel COCO model and can peel multiple subjects. For a sufficiently uniform perimeter and background, the exporter estimates the backdrop from the border and extracts one combined artwork layer. It computes the graphic matte in tiles at source resolution. A graphic embedded in a busy photo can still be grouped with other subjects. Similar foreground and background colors can produce ambiguous alpha estimates.
 
+## Fill behind the layers (optional)
+
+When a subject is lifted off, the model fills the hole it leaves from its 224-pixel background estimate, so the hole looks blurry at full size. Add `--fill lama` to repaint the hole with [LaMa](https://github.com/advimman/lama) instead:
+
+```sh
+~/.venvs/spot-snake/bin/python separate.py input.png output-layers --fill lama
+```
+
+The first run downloads `lama_fp32.onnx` (208 MB) from [Carve/LaMa-ONNX](https://huggingface.co/Carve/LaMa-ONNX) at a pinned revision. LaMa is licensed under Apache-2.0 and was trained on Places2. It repaints a 512 × 512 crop around the hole, grown by 1% of the long edge so the subject's halo goes too. Faint parts of the matte (alpha below 0.3) keep the model fill. With several subjects, each deeper layer is peeled from the repainted picture. The flat-backdrop path already knows its exact backdrop colour, so it doesn't use LaMa. The default `--fill model` gives the same output as before.
+
+`fill_eval.py` pastes an elliptical cut-out from another photo onto 12 COCO val2017 photos, so the clean background is known. It then scores the background layer inside the cut-out only. Lower MAE and higher PSNR are better.
+
+| Hole | Fill | MAE | PSNR (dB) | Time per photo |
+| --- | --- | ---: | ---: | ---: |
+| Detected by the model (IoU 0.54) | model | 0.230 | 11.1 | 0.03 s |
+| Detected by the model (IoU 0.54) | LaMa | 0.201 | 12.2 | 1.4 s |
+| True outline | model | 0.228 | 11.2 | |
+| True outline | LaMa | 0.155 | 13.9 | |
+
+With the true outline, LaMa was better on all 12 photos. With the detected matte it was better on 9 of 12. The cut-out pixels that the matte misses stay in both fills, which is why both error levels are high. Times are on an M4 MacBook Air CPU. Results are in `runs/fill/metrics.json`. To rerun, pass `fill_eval.py` a folder of photos and an `--output` path.
+
 ## Model and evaluation
 
 The original photo checkpoint supplies subject detection and background completion. The added branch uses Layars-1's antialiased RGBA generator. It learns from flattened, 8-bit RGB composites with known straight-alpha targets. The training loss measures alpha error, boundary-weighted alpha error, and visible color error on black and white. The Layars-1 Ming decoder projection depends on Ming's latent features. Photo-Layer-2 uses the generator and loss formulation with its own image-space refinement network.

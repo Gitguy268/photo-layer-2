@@ -2,3 +2,5 @@ torch>=2.15.0
 Pillow>=13.0.0
 numpy>=2.5.5
 safetensors>=0.8.0
+onnxruntime>=1.20
+huggingface_hub>=0.30
