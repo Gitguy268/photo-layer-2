@@ -45,6 +45,7 @@ def lama_fill(session, image, alpha):
     ys, xs = torch.nonzero(weight[0, 0] > 0, as_tuple=True)
     if not len(xs):
         return image
+    # shortcut: crop is scaled to LaMa's fixed 512, big holes on large photos come back soft; upgrade by tiling or a larger LaMa export
     side = max(512, round(1.5*max(xs.max()-xs.min(), ys.max()-ys.min()).item()))
     w, h = min(side, width), min(side, height)
     x = min(max(0, (xs.min()+xs.max()).item()//2 - w//2), width-w)
