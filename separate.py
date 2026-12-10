@@ -10,6 +10,7 @@ from zipfile import ZipFile, ZIP_STORED
 import numpy as np
 from PIL import Image, ImageOps
 import torch
+from torch.nn import functional as F
 from safetensors.torch import load_file
 
 from model import LayerModel, resize
@@ -22,6 +23,41 @@ def pil_tensor(image):
 def to_image(tensor):
     array = tensor[0].permute(1,2,0).clamp(0,1).mul(255).round().byte().cpu().numpy()
     return Image.fromarray(array)
+
+
+# LaMa big-lama (Apache-2.0), Carve-Photos' ONNX export: 512 x 512 fixed, image 0-1, mask 1 = hole, output 0-255.
+LAMA = dict(repo_id="Carve/LaMa-ONNX", filename="lama_fp32.onnx", revision="c3c0c9e468934d62e79c329e35d82dd09ff8c444")
+
+
+def load_lama():
+    # Imported here so the default fill needs neither package.
+    import onnxruntime
+    from huggingface_hub import hf_hub_download
+    return onnxruntime.InferenceSession(hf_hub_download(**LAMA))
+
+
+def lama_fill(session, image, alpha):
+    """Repaint what alpha covers with LaMa on a 512 px crop around the hole, blended back by coverage."""
+    height, width = image.shape[-2:]
+    grow = max(1, round(.01*max(width, height)))
+    # Faint matte (< .3) stays as the model filled it; growing the rest repaints the subject's halo too.
+    weight = F.max_pool2d(((alpha - .3)/.4).clamp(0, 1), 2*grow+1, 1, grow)
+    ys, xs = torch.nonzero(weight[0, 0] > 0, as_tuple=True)
+    if not len(xs):
+        return image
+    # shortcut: crop is scaled to LaMa's fixed 512, big holes on large photos come back soft; upgrade by tiling or a larger LaMa export
+    side = max(512, round(1.5*max(xs.max()-xs.min(), ys.max()-ys.min()).item()))
+    w, h = min(side, width), min(side, height)
+    x = min(max(0, (xs.min()+xs.max()).item()//2 - w//2), width-w)
+    y = min(max(0, (ys.min()+ys.max()).item()//2 - h//2), height-h)
+    crop, cover = image[..., y:y+h, x:x+w], weight[..., y:y+h, x:x+w]
+    mask = (resize((cover > 0).float(), (512, 512)) > 0).float()
+    small = resize(crop, (512, 512))*(1-mask)
+    out = session.run(None, {"image": small.numpy(), "mask": mask.numpy()})[0]
+    filled = resize(torch.from_numpy(out)/255, (h, w)).clamp(0, 1)
+    result = image.clone()
+    result[..., y:y+h, x:x+w] = crop.lerp(filled, cover)
+    return result
 
 
 def graphic_layers(head, current, plate):
@@ -50,7 +86,7 @@ def graphic_layers(head, current, plate):
 
 
 @torch.inference_mode()
-def separate(model, original, max_foregrounds, size):
+def separate(model, original, max_foregrounds, size, lama=None):
     current = original.convert("RGB")
     foregrounds = []
     previous = None
@@ -83,7 +119,8 @@ def separate(model, original, max_foregrounds, size):
         shape = full.shape[-2:]
         alpha = resize(matte.cpu(), shape)
         fg = (full + resize((foreground-rgb).cpu(),shape)).clamp(0,1)
-        current = to_image(full.lerp(resize(fill.cpu(),shape),alpha))
+        filled = full.lerp(resize(fill.cpu(),shape),alpha)
+        current = to_image(filled if lama is None else lama_fill(lama, filled, alpha))
         foregrounds.append(to_image(torch.cat([fg,alpha],1)))
     return [current.convert("RGBA")] + list(reversed(foregrounds))
 
@@ -134,6 +171,8 @@ def main():
     parser.add_argument("output",type=Path)
     parser.add_argument("--weights",type=Path,default=None)
     parser.add_argument("--max-foregrounds",type=int,choices=[1,2,3,4],default=2)
+    parser.add_argument("--fill",choices=["model","lama"],default="model",
+                        help="fill behind lifted subjects with the model's 224 px background or with LaMa (downloads 208 MB once)")
     parser.add_argument("--size",type=int,default=224,help="long edge for photo analysis and backdrop classification")
     a = parser.parse_args()
     if a.size < 28:
@@ -147,7 +186,7 @@ def main():
     model.load_state_dict(load_file(str(weights)))
     with Image.open(a.image) as source:
         original = ImageOps.exif_transpose(source).convert("RGB")
-    layers = separate(model,original,a.max_foregrounds,a.size)
+    layers = separate(model,original,a.max_foregrounds,a.size,load_lama() if a.fill == "lama" else None)
     export(layers,a.output)
     print(f"Wrote {len(layers)} layers at {original.width} x {original.height} to {a.output}")
 
